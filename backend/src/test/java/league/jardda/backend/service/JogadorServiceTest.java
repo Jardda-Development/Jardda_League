@@ -16,6 +16,10 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import league.jardda.backend.DTO.JogadorLesaoRequest;
+import org.springframework.http.HttpStatus;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -50,6 +54,7 @@ public class JogadorServiceTest {
                 .aniversarioJogador(LocalDate.of(1980, 3, 21))
                 .posicao("MEI")
                 .lesionado(false)
+                .versao(0L)
                 .build();
     }
 
@@ -107,5 +112,39 @@ public class JogadorServiceTest {
         assertThatThrownBy(() -> jogadorService.buscarPorId(99L))
                 .isInstanceOf(NotFoundException.class)
                 .hasMessageContaining("99");
+    }
+
+    @Test
+    void atualizarLesao_versaoIgual_salvaEDevolveAtualizado() {
+        Jogador jogador = jogadorDeTeste();
+        when(jogadorRepository.findById(1L)).thenReturn(Optional.of(jogador));
+        when(jogadorRepository.saveAndFlush(any(Jogador.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        JogadorDTO resultado = jogadorService.atualizarLesao(1L, new JogadorLesaoRequest(true, 0L));
+
+        assertThat(resultado.lesionado()).isTrue();
+        verify(jogadorRepository).saveAndFlush(jogador);
+    }
+
+    @Test
+    void atualizarLesao_versaoDiferente_lancaConflitoENaoSalva() {
+        Jogador jogador = jogadorDeTeste();
+        jogador.setVersao(1L);
+        when(jogadorRepository.findById(1L)).thenReturn(Optional.of(jogador));
+
+        assertThatThrownBy(() -> jogadorService.atualizarLesao(1L, new JogadorLesaoRequest(true, 0L)))
+                .isInstanceOf(ObjectOptimisticLockingFailureException.class);
+
+        verify(jogadorRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void atualizarLesao_semVersao_lanca400ENaoConsultaBanco() {
+        assertThatThrownBy(() -> jogadorService.atualizarLesao(1L, new JogadorLesaoRequest(true, null)))
+                .isInstanceOf(ResponseStatusException.class)
+                .extracting(ex -> ((ResponseStatusException) ex).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+
+        verifyNoInteractions(jogadorRepository);
     }
 }

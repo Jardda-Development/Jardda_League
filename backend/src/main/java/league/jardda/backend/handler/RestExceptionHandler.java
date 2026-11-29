@@ -9,6 +9,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
@@ -46,6 +47,17 @@ public class RestExceptionHandler extends ResponseEntityExceptionHandler {
                 LocalDateTime.now()
         );
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(corpo);
+    }
+
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+    public ResponseEntity<ExceptionDetails> handleConflito(ObjectOptimisticLockingFailureException ex) {
+        ExceptionDetails details = new ExceptionDetails(
+                "Conflito de versão",
+                HttpStatus.CONFLICT.value(),
+                "O recurso foi alterado por outra requisição. Recarregue e tente novamente.",
+                LocalDateTime.now()
+        );
+        return new ResponseEntity<>(details, HttpStatus.CONFLICT);
     }
 
     @Override

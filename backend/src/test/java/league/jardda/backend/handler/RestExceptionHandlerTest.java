@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -32,6 +33,11 @@ class RestExceptionHandlerTest {
 
         @GetMapping("/teste/id/{id}")
         void comId(@PathVariable Long id) {
+        }
+
+        @GetMapping("/falso/conflito")
+        public void conflito() {
+            throw new ObjectOptimisticLockingFailureException(Object.class, 1L);
         }
     }
 
@@ -66,5 +72,13 @@ class RestExceptionHandlerTest {
                 .andExpect(jsonPath("$.status").value(500))
                 .andExpect(jsonPath("$.details").value("Ocorreu um erro inesperado"))
                 .andExpect(jsonPath("$.timestamp").exists());
+    }
+
+    @Test
+    void conflitoDeVersao_devolve409NoFormatoPadrao() throws Exception {
+        mockMvc.perform(get("/falso/conflito"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.title").value("Conflito de versão"));
     }
 }

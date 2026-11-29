@@ -37,7 +37,7 @@ class JogadorControllerTest {
     private ClubeJogadorService clubeJogadorService;
 
     private JogadorDTO neymar() {
-        return new JogadorDTO(1L, "Neymar", "Brasil", LocalDate.of(1992, 2, 5), "ATC", false);
+        return new JogadorDTO(1L, "Neymar", "Brasil", LocalDate.of(1992, 2, 5), "ATC", false, 0L);
     }
 
     @Test

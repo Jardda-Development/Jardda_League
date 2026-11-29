@@ -8,6 +8,7 @@ public record JogadorDTO(
         String pais,
         LocalDate dataDeNascimento,
         String posicao,
-        Boolean lesionado
+        Boolean lesionado,
+        Long versao
 ) {
 }

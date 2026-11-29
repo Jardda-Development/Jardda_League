@@ -28,4 +28,7 @@ public class Jogador {
     private String posicao;
 
     private Boolean lesionado;
+
+    @Version
+    private Long versao;
 }

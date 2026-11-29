@@ -2,6 +2,7 @@ package league.jardda.backend.controller;
 
 import league.jardda.backend.DTO.ClubeJogadorDTO;
 import league.jardda.backend.DTO.JogadorDTO;
+import league.jardda.backend.DTO.JogadorLesaoRequest;
 import league.jardda.backend.DTO.PageResponse;
 import league.jardda.backend.service.ClubeJogadorService;
 import league.jardda.backend.service.JogadorService;
@@ -9,7 +10,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -49,5 +52,13 @@ public class JogadorController {
             @PathVariable Long id
     ) {
         return ResponseEntity.ok(clubeJogadorService.buscarClubeAtual(id));
+    }
+
+    @PatchMapping("jogadores/{id}")
+    public ResponseEntity<JogadorDTO> atualizarLesao(
+            @PathVariable Long id,
+            @RequestBody JogadorLesaoRequest request
+    ) {
+        return ResponseEntity.ok(jogadorService.atualizarLesao(id, request));
     }
 }
