@@ -11,7 +11,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.ValueOperations;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -26,6 +30,16 @@ public class ClubeLigaServiceTest {
     ClubeLigaRepository clubeLigaRepository;
     @Mock
     ParameterValidator parameterValidator;
+
+    @Mock
+    private StringRedisTemplate redis;
+
+    @Mock
+    private ValueOperations<String, String> valueOps;
+
+    @Spy
+    private JsonMapper jsonMapper = JsonMapper.builder().build();
+
     @InjectMocks
     ClubeLigaService clubeLigaService;
 
@@ -78,6 +92,7 @@ public class ClubeLigaServiceTest {
 
     @Test
     void lancaNotFoundQuandoLigaNaoTemClubes() {
+        when(redis.opsForValue()).thenReturn(valueOps);
         when(clubeLigaRepository.buscarPorLiga(1L, false)).thenReturn(List.of());
 
         assertThatThrownBy(() -> clubeLigaService.listarPorLiga(1L, false))
@@ -89,6 +104,8 @@ public class ClubeLigaServiceTest {
 
     @Test
     void devolveClubesDaLigaConvertidosParaDto() {
+        when(redis.opsForValue()).thenReturn(valueOps);
+
         when(clubeLigaRepository.buscarPorLiga(1L, true)).thenReturn(List.of(
                 vinculoDe(100L, 10L, 1L),
                 vinculoDe(101L, 11L, 1L)));
@@ -102,6 +119,8 @@ public class ClubeLigaServiceTest {
 
     @Test
     void naoConsultaRepositoryQuandoLigaNaoExiste() {
+        when(redis.opsForValue()).thenReturn(valueOps);
+
         doThrow(new NotFoundException("Liga com id 99 não encontrada."))
                 .when(parameterValidator).validarLiga(99L);
 
