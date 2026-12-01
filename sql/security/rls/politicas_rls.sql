@@ -1,6 +1,10 @@
--- admin:       todos os comandos, todas as linhas
--- normal_user: só SELECT, todas as linhas menos em clube_liga, clube_jogador e clube_tecnico pq só o admin acessa elas
--- rodar depois de criar as tabelas (inclusive midia e clube_imagem e anters do arquivo dos ENABLE ROW LEVEL SECURITY.
+-- Políticas de RLS do jardda_league
+--   admin:       todos os comandos, todas as linhas
+--   normal_user: só SELECT, todas as linhas (inclusive clube_liga, clube_jogador e clube_tecnico,
+--                pois elenco, contratos e clubes de uma liga são informação pública)
+--
+-- Ordem: 1) criacao_roles.sql  2) politicas_grant.sql  3) politicas_rls.sql  4) enable_rls.sql
+-- Rodar depois de criar as tabelas (inclusive midia e clube_imagem).
 
 BEGIN;
 
@@ -87,17 +91,32 @@ CREATE POLICY clube_liga_admin_all ON jardda_league.clube_liga
     FOR ALL TO admin
     USING (true) WITH CHECK (true);
 
+DROP POLICY IF EXISTS clube_liga_normal_user_select ON jardda_league.clube_liga;
+CREATE POLICY clube_liga_normal_user_select ON jardda_league.clube_liga
+    FOR SELECT TO normal_user
+    USING (true);
+
 -- clube_jogador
 DROP POLICY IF EXISTS clube_jogador_admin_all ON jardda_league.clube_jogador;
 CREATE POLICY clube_jogador_admin_all ON jardda_league.clube_jogador
     FOR ALL TO admin
     USING (true) WITH CHECK (true);
 
+DROP POLICY IF EXISTS clube_jogador_normal_user_select ON jardda_league.clube_jogador;
+CREATE POLICY clube_jogador_normal_user_select ON jardda_league.clube_jogador
+    FOR SELECT TO normal_user
+    USING (true);
+
 -- clube_tecnico
 DROP POLICY IF EXISTS clube_tecnico_admin_all ON jardda_league.clube_tecnico;
 CREATE POLICY clube_tecnico_admin_all ON jardda_league.clube_tecnico
     FOR ALL TO admin
     USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS clube_tecnico_normal_user_select ON jardda_league.clube_tecnico;
+CREATE POLICY clube_tecnico_normal_user_select ON jardda_league.clube_tecnico
+    FOR SELECT TO normal_user
+    USING (true);
 
 -- partida
 DROP POLICY IF EXISTS partida_admin_all ON jardda_league.partida;

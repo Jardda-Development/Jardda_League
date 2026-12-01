@@ -19,6 +19,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 @RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class JogadorService {
     private final JogadorRepository jogadorRepository;
     private final ParameterValidator parameterValidator;

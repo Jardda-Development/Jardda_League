@@ -1,3 +1,10 @@
+-- 0 - Roles (no Neon ficam em arquivo separado, com senha)
+CREATE ROLE normal_user NOLOGIN;
+CREATE ROLE admin NOLOGIN;
+CREATE ROLE api_user LOGIN PASSWORD 'test' NOINHERIT;
+GRANT normal_user, admin TO api_user;
+
+-- 1 - Schema e tabelas
 CREATE SCHEMA jardda_league;
 
 CREATE TABLE jardda_league.pais(
@@ -144,3 +151,174 @@ WHERE termino_contrato_tecnico IS NULL;
 
 CREATE UNIQUE INDEX clube_liga_ativo ON jardda_league.clube_liga(clube_id, liga_id)
 WHERE periodo_saida IS NULL;
+
+-- 2 - Tabelas do object storage
+CREATE TABLE jardda_league.midia(
+	midia_id SERIAL PRIMARY KEY,
+	chave VARCHAR(500) NOT NULL UNIQUE,
+	tamanho_bytes BIGINT NOT NULL CHECK(tamanho_bytes > 0), -- em bytes
+	data_criacao_midia DATE CHECK(data_criacao_midia >= '1900-01-01' AND data_criacao_midia <= CURRENT_DATE), -- aqui a ideia é ser a data que foi tirada a mídia, não que foi subida no banco
+	data_registro DATE NOT NULL DEFAULT CURRENT_DATE CHECK(data_registro >= '1900-01-01' AND data_registro <= CURRENT_DATE)
+	);
+
+CREATE TABLE jardda_league.clube_imagem(
+	clube_imagem_id SERIAL PRIMARY KEY,
+	midia_id INTEGER NOT NULL UNIQUE,
+	clube_id INTEGER NOT NULL,
+	midia_sendo_utilizada BOOLEAN DEFAULT TRUE NOT NULL,
+	CONSTRAINT fk_midia_id FOREIGN KEY (midia_id) REFERENCES jardda_league.midia(midia_id),
+	CONSTRAINT fk_clube_id FOREIGN KEY (clube_id) REFERENCES jardda_league.clube(clube_id)
+);
+
+CREATE UNIQUE INDEX imagem_atual_clube ON jardda_league.clube_imagem(clube_id) WHERE midia_sendo_utilizada IS true;
+
+-- 3 - Grants (sem o ALTER DEFAULT PRIVILEGES: a role neondb_owner não existe no teste)
+GRANT USAGE ON SCHEMA jardda_league TO normal_user, admin;
+GRANT SELECT ON ALL TABLES IN SCHEMA jardda_league TO normal_user;
+GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA jardda_league TO admin;
+GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA jardda_league TO admin;
+
+-- 4 - Políticas de RLS
+
+-- pais
+CREATE POLICY pais_admin_all ON jardda_league.pais
+    FOR ALL TO admin
+    USING (true) WITH CHECK (true);
+
+CREATE POLICY pais_normal_user_select ON jardda_league.pais
+    FOR SELECT TO normal_user
+    USING (true);
+
+-- cidade
+CREATE POLICY cidade_admin_all ON jardda_league.cidade
+    FOR ALL TO admin
+    USING (true) WITH CHECK (true);
+
+CREATE POLICY cidade_normal_user_select ON jardda_league.cidade
+    FOR SELECT TO normal_user
+    USING (true);
+
+-- clube
+CREATE POLICY clube_admin_all ON jardda_league.clube
+    FOR ALL TO admin
+    USING (true) WITH CHECK (true);
+
+CREATE POLICY clube_normal_user_select ON jardda_league.clube
+    FOR SELECT TO normal_user
+    USING (true);
+
+-- liga
+CREATE POLICY liga_admin_all ON jardda_league.liga
+    FOR ALL TO admin
+    USING (true) WITH CHECK (true);
+
+CREATE POLICY liga_normal_user_select ON jardda_league.liga
+    FOR SELECT TO normal_user
+    USING (true);
+
+-- estadio
+CREATE POLICY estadio_admin_all ON jardda_league.estadio
+    FOR ALL TO admin
+    USING (true) WITH CHECK (true);
+
+CREATE POLICY estadio_normal_user_select ON jardda_league.estadio
+    FOR SELECT TO normal_user
+    USING (true);
+
+-- tecnico
+CREATE POLICY tecnico_admin_all ON jardda_league.tecnico
+    FOR ALL TO admin
+    USING (true) WITH CHECK (true);
+
+CREATE POLICY tecnico_normal_user_select ON jardda_league.tecnico
+    FOR SELECT TO normal_user
+    USING (true);
+
+-- jogador
+CREATE POLICY jogador_admin_all ON jardda_league.jogador
+    FOR ALL TO admin
+    USING (true) WITH CHECK (true);
+
+CREATE POLICY jogador_normal_user_select ON jardda_league.jogador
+    FOR SELECT TO normal_user
+    USING (true);
+
+-- clube_liga
+CREATE POLICY clube_liga_admin_all ON jardda_league.clube_liga
+    FOR ALL TO admin
+    USING (true) WITH CHECK (true);
+
+CREATE POLICY clube_liga_normal_user_select ON jardda_league.clube_liga
+    FOR SELECT TO normal_user
+    USING (true);
+
+-- clube_jogador
+CREATE POLICY clube_jogador_admin_all ON jardda_league.clube_jogador
+    FOR ALL TO admin
+    USING (true) WITH CHECK (true);
+
+CREATE POLICY clube_jogador_normal_user_select ON jardda_league.clube_jogador
+    FOR SELECT TO normal_user
+    USING (true);
+
+-- clube_tecnico
+CREATE POLICY clube_tecnico_admin_all ON jardda_league.clube_tecnico
+    FOR ALL TO admin
+    USING (true) WITH CHECK (true);
+
+CREATE POLICY clube_tecnico_normal_user_select ON jardda_league.clube_tecnico
+    FOR SELECT TO normal_user
+    USING (true);
+
+-- partida
+CREATE POLICY partida_admin_all ON jardda_league.partida
+    FOR ALL TO admin
+    USING (true) WITH CHECK (true);
+
+CREATE POLICY partida_normal_user_select ON jardda_league.partida
+    FOR SELECT TO normal_user
+    USING (true);
+
+-- estatistica_partida
+CREATE POLICY estatistica_partida_admin_all ON jardda_league.estatistica_partida
+    FOR ALL TO admin
+    USING (true) WITH CHECK (true);
+
+CREATE POLICY estatistica_partida_normal_user_select ON jardda_league.estatistica_partida
+    FOR SELECT TO normal_user
+    USING (true);
+
+-- midia
+CREATE POLICY midia_admin_all ON jardda_league.midia
+    FOR ALL TO admin
+    USING (true) WITH CHECK (true);
+
+CREATE POLICY midia_normal_user_select ON jardda_league.midia
+    FOR SELECT TO normal_user
+    USING (true);
+
+-- clube_imagem
+CREATE POLICY clube_imagem_admin_all ON jardda_league.clube_imagem
+    FOR ALL TO admin
+    USING (true) WITH CHECK (true);
+
+CREATE POLICY clube_imagem_normal_user_select ON jardda_league.clube_imagem
+    FOR SELECT TO normal_user
+    USING (true);
+
+
+-- 5 - Ativa o RLS
+ALTER TABLE jardda_league.pais ENABLE ROW LEVEL SECURITY;
+ALTER TABLE jardda_league.cidade ENABLE ROW LEVEL SECURITY;
+ALTER TABLE jardda_league.clube ENABLE ROW LEVEL SECURITY;
+ALTER TABLE jardda_league.liga ENABLE ROW LEVEL SECURITY;
+ALTER TABLE jardda_league.estadio ENABLE ROW LEVEL SECURITY;
+ALTER TABLE jardda_league.tecnico ENABLE ROW LEVEL SECURITY;
+ALTER TABLE jardda_league.jogador ENABLE ROW LEVEL SECURITY;
+ALTER TABLE jardda_league.clube_liga ENABLE ROW LEVEL SECURITY;
+ALTER TABLE jardda_league.clube_jogador ENABLE ROW LEVEL SECURITY;
+ALTER TABLE jardda_league.clube_tecnico ENABLE ROW LEVEL SECURITY;
+ALTER TABLE jardda_league.partida ENABLE ROW LEVEL SECURITY;
+ALTER TABLE jardda_league.estatistica_partida ENABLE ROW LEVEL SECURITY;
+ALTER TABLE jardda_league.midia ENABLE ROW LEVEL SECURITY;
+ALTER TABLE jardda_league.clube_imagem ENABLE ROW LEVEL SECURITY;

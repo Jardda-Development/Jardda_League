@@ -7,11 +7,13 @@ import league.jardda.backend.repository.CidadeRepository;
 import league.jardda.backend.utils.ParameterValidator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
 @Service
 @RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class CidadeService {
     private final CidadeRepository cidadeRepository;
     private final ParameterValidator parameterValidator;

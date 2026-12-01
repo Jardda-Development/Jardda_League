@@ -7,11 +7,13 @@ import league.jardda.backend.repository.ClubeRepository;
 import league.jardda.backend.utils.ParameterValidator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
 @Service
 @RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class ClubeService {
     private final ClubeRepository clubeRepository;
     private final ParameterValidator parameterValidator;
