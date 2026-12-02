@@ -7,6 +7,9 @@ import league.jardda.backend.entity.Pais;
 import league.jardda.backend.exception.NotFoundException;
 import league.jardda.backend.repository.ClubeRepository;
 import league.jardda.backend.utils.ParameterValidator;
+import league.jardda.backend.entity.ClubeImagem;
+import league.jardda.backend.entity.Midia;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -99,5 +102,46 @@ public class ClubeServiceTest {
         assertThatThrownBy(() -> clubeService.buscarPorId(99L))
                 .isInstanceOf(NotFoundException.class)
                 .hasMessageContaining("99");
+    }
+
+    @Test
+    void devolveImagemUrlQuandoHaImagemEmUso() {
+        ReflectionTestUtils.setField(clubeService, "urlBase", "http://teste/midia");
+
+        Midia midia = Midia.builder().chave("escudo.png").build();
+        ClubeImagem imagem = ClubeImagem.builder().midia(midia).midiaSendoUtilizada(true).build();
+
+        Clube clube = clubeDeTeste();
+        clube.setImagens(List.of(imagem));
+        when(clubeRepository.findById(10L)).thenReturn(Optional.of(clube));
+
+        ClubeDTO dto = clubeService.buscarPorId(10L);
+
+        assertThat(dto.imagemUrl()).isEqualTo("http://teste/midia/escudo.png");
+    }
+
+    @Test
+    void devolveImagemUrlNulaQuandoClubeNaoTemImagem() {
+        when(clubeRepository.findById(10L)).thenReturn(Optional.of(clubeDeTeste()));
+
+        ClubeDTO dto = clubeService.buscarPorId(10L);
+
+        assertThat(dto.imagemUrl()).isNull();
+    }
+
+    @Test
+    void ignoraImagemQueNaoEstaEmUso() {
+        ReflectionTestUtils.setField(clubeService, "urlBase", "http://teste/midia");
+
+        Midia midia = Midia.builder().chave("escudo.png").build();
+        ClubeImagem imagem = ClubeImagem.builder().midia(midia).midiaSendoUtilizada(false).build();
+
+        Clube clube = clubeDeTeste();
+        clube.setImagens(List.of(imagem));
+        when(clubeRepository.findById(10L)).thenReturn(Optional.of(clube));
+
+        ClubeDTO dto = clubeService.buscarPorId(10L);
+
+        assertThat(dto.imagemUrl()).isNull();
     }
 }
