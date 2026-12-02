@@ -10,7 +10,7 @@ Os contratos possuem um tipo. Os de jogadores podem ser **definitivos**, de **em
 
 As partidas são registradas com informações sobre os clubes mandante e visitante, a liga, o estádio, a data, a rodada e o público presente. Não podem existir duas partidas entre os mesmos clubes na mesma data. Cada partida também possui um conjunto de estatísticas, incluindo gols, cartões e finalizações de ambas as equipes.
 
-O sistema também prevê o armazenamento de imagens, inicialmente os escudos dos clubes. Os arquivos ficam em um serviço de **object storage** compatível com **S3**, em um bucket público, e o banco guarda apenas a referência ao arquivo (a chave) e seus metadados, como tamanho e datas. Cada clube pode ter várias imagens ao longo do tempo, mas apenas uma em uso.
+O sistema também prevê o armazenamento de imagens, inicialmente os escudos dos clubes. Os arquivos ficam em um serviço de **object storage** compatível com **S3**, em um bucket público, e o banco guarda apenas a referência ao arquivo (a chave) e seus metadados, como tamanho e data de upload. Cada clube pode ter várias imagens ao longo do tempo, mas apenas uma em uso.
 
 Para evitar que atualizações simultâneas se sobreponham, as tabelas que sofrem alteração possuem um controle de versão (**bloqueio otimista**). O acesso ao banco é separado em dois perfis: o **administrador**, com todos os privilégios, e o **usuário comum**, apenas com leitura e sem acesso aos dados de contratos e salários. A segurança em nível de linha (**RLS**) está preparada e será ativada junto à autenticação da API.
 
