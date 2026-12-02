@@ -3,6 +3,9 @@ package league.jardda.backend.entity;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.util.ArrayList;
+import java.util.List;
+
 @Entity
 @Getter
 @Setter
@@ -20,4 +23,8 @@ public class Clube {
     @ManyToOne
     @JoinColumn(name = "cidade_clube")
     private Cidade cidade;
+
+    @OneToMany(mappedBy = "clube")
+    @Builder.Default
+    private List<ClubeImagem> imagens = new ArrayList<>();
 }

@@ -6,6 +6,7 @@ public record ClubeDTO(
         String nome,
         String cidade,
         String pais,
-        String siglaPais
+        String siglaPais,
+        String imagemUrl
 ) {
 }

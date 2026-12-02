@@ -2,10 +2,12 @@ package league.jardda.backend.service;
 
 import league.jardda.backend.DTO.ClubeDTO;
 import league.jardda.backend.entity.Clube;
+import league.jardda.backend.entity.ClubeImagem;
 import league.jardda.backend.exception.NotFoundException;
 import league.jardda.backend.repository.ClubeRepository;
 import league.jardda.backend.utils.ParameterValidator;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,13 +20,25 @@ public class ClubeService {
     private final ClubeRepository clubeRepository;
     private final ParameterValidator parameterValidator;
 
+    @Value("${s3.public-url}")
+    private String urlBase;
+
+    private String montarImagemUrl(Clube clube) {
+        return clube.getImagens().stream()
+                .filter(ClubeImagem::isMidiaSendoUtilizada)
+                .findFirst()
+                .map(imagem -> urlBase + "/" + imagem.getMidia().getChave())
+                .orElse(null);
+    }
+
     private ClubeDTO toDTO(Clube clube) {
         return new ClubeDTO(
                 clube.getClubeId(),
                 clube.getNomeClube(),
                 clube.getCidade().getNomeCidade(),
                 clube.getCidade().getPais().getNomePais(),
-                clube.getCidade().getPais().getSigla()
+                clube.getCidade().getPais().getSigla(),
+                montarImagemUrl(clube)
         );
     }
 

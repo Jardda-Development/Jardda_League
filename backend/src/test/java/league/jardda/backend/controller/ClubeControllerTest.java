@@ -50,7 +50,7 @@ class ClubeControllerTest {
 
     @Test
     void buscarPorId_existente_devolve200ComJson() throws Exception {
-        ClubeDTO dto = new ClubeDTO(1L, "Botafogo", "João Pessoa", "Brasil", "BRA");
+        ClubeDTO dto = new ClubeDTO(1L, "Botafogo", "João Pessoa", "Brasil", "BRA", "http://exemplo.com/escudos/botafogo.png");
         when(clubeService.buscarPorId(1L)).thenReturn(dto);
 
         mockMvc.perform(get("/clubes/1"))
@@ -64,7 +64,7 @@ class ClubeControllerTest {
 
     @Test
     void listar_comFiltros_repassaParametrosAoService() throws Exception {
-        ClubeDTO dto = new ClubeDTO(1L, "Botafogo", "João Pessoa", "Brasil", "BRA");
+        ClubeDTO dto = new ClubeDTO(2L, "Botafogo", "Rio de Janeiro", "Brasil", "BRA", null);
         when(clubeService.listarClube("bota", "brasil", 2L, 1L)).thenReturn(List.of(dto));
 
         mockMvc.perform(get("/clubes")

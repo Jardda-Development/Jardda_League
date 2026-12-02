@@ -12,6 +12,8 @@ public interface ClubeRepository extends JpaRepository<Clube, Long> {
             SELECT c FROM Clube c
             JOIN FETCH c.cidade ci
             JOIN FETCH ci.pais p
+            LEFT JOIN FETCH c.imagens img
+            LEFT JOIN FETCH img.midia
             WHERE (CAST(:nome AS string) IS NULL
                    OR LOWER(c.nomeClube) LIKE LOWER(CONCAT('%', CAST(:nome AS string), '%')))
               AND (CAST(:pais AS string) IS NULL
