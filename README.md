@@ -1,6 +1,6 @@
 # Jardda League
 
-Banco de dados relacional de futebol (clubes, ligas, estádios, jogadores, técnicos, contratos e partidas), modelado em PostgreSQL, com controle de acesso por roles. O modelo também foi convertido para MongoDB, por pedido do professor da disciplina, apenas como exercício acadêmico.
+Banco de dados relacional de futebol (clubes, ligas, estádios, jogadores, técnicos, contratos e partidas), modelado em PostgreSQL, com API em Spring Boot, controle de acesso por roles e Row Level Security, cache em Redis e imagens em um object store. O modelo também foi convertido para MongoDB, por pedido do professor da disciplina, apenas como exercício acadêmico.
 
 > **Aviso sobre os dados:** os nomes de **clubes, ligas e estádios** são reais. **Jogadores, técnicos, contratos, salários, partidas e estatísticas são fictícios**, criados apenas para testar o modelo. Nenhum dado deste repositório representa fatos reais sobre pessoas ou eventos reais.
 
@@ -10,14 +10,13 @@ O projeto nasceu de um trabalho acadêmico de banco de dados. Eu e meu companhei
 
 ## Dados
 
-O schema `jardda_league` tem 12 tabelas:
+O schema `jardda_league` tem 14 tabelas:
 
 - **Localização:** `pais`, `cidade`
 - **Entidades:** `clube`, `liga`, `estadio`, `jogador`, `tecnico`
 - **Vínculos com período:** `clube_liga`, `clube_jogador`, `clube_tecnico`
 - **Jogos:** `partida`, `estatistica_partida`
-
-A carga de teste tem 4 países, 9 cidades, 12 clubes, 4 ligas, 11 estádios, 12 técnicos, 36 jogadores, 12 partidas e 12 registros de estatística.
+- **Mídia:** `midia`, `clube_imagem` (o arquivo fica no object store; o banco guarda a chave)
 
 O diagrama entidade-relacionamento e o minimundo estão em [`docs/`](docs/).
 
@@ -26,80 +25,80 @@ O diagrama entidade-relacionamento e o minimundo estão em [`docs/`](docs/).
 ```mermaid
 flowchart LR
     C[Postman / cliente] --> API[API Spring Boot]
-    API -->|login de leitura| PG[(PostgreSQL - Neon)]
+    API -->|api_user| PG[(PostgreSQL - Neon)]
+    API <-->|cache| R[(Redis)]
+    API -->|upload via S3| OS[(Supabase Storage)]
+    C -->|URL pública da imagem| OS
     PG -. modelo convertido .-> MG[(MongoDB - Atlas)]
 ```
 
 - **PostgreSQL (Neon):** banco principal.
-- **API Spring Boot:** consulta o banco (somente leitura).
+- **API Spring Boot:** consultas e duas operações de escrita.
+- **Redis:** cache de uma das consultas.
+- **Supabase Storage:** object store dos escudos, com envio pelo protocolo S3.
 - **MongoDB (Atlas):** modelo convertido por requisição do professor, apenas para fins de aprendizado acadêmico. Não é usado pela API nem no dia a dia do banco.
 
 ## Stack
 
 - **PostgreSQL** no **Neon** (plano gratuito). Migrei do Supabase por limitações do plano gratuito, além de maior grau de aprendizado através do Neon.
+- **Java** e **Spring Boot** (Web, Data JPA, Data Redis) na API.
+- **Redis** (em container Docker local).
+- **Supabase Storage** com o AWS SDK para S3.
 - **MongoDB** no **Atlas** (plano gratuito), usado só para a conversão do modelo pedida pelo professor.
-- **Spring Boot**, usado como API de consulta (somente leitura).
+- **JUnit**, **Mockito** e **Testcontainers** nos testes.
 - **Postman** para testar as requisições.
 
 ## Como rodar o banco
 
 Pré-requisitos: uma conta no Neon, um cliente SQL (ou o editor SQL do próprio Neon) e, para a parte do Mongo, uma conta no Atlas.
 
-1. Crie um projeto no Neon e anote a string de conexão do `neondb_owner`.
-2. Execute o script de criação do schema e das tabelas.
-3. Execute o script de carga (`dados_jardda_league.sql`), que cadastra países, cidades, clubes, ligas, estádios, técnicos, jogadores, contratos, partidas e estatísticas. Ele usa ids numéricos fixos, então deve rodar **uma única vez**, em um schema recém-criado. Para repetir, esvazie as tabelas e reinicie as sequências (`TRUNCATE ... RESTART IDENTITY CASCADE`) antes.
-4. Crie os dois roles de login, num arquivo **local**, fora do repositório, com senhas fortes:
+Crie um projeto no Neon e, conectado como `neondb_owner`, execute em ordem (detalhes em [`sql/ordem_sql.md`](sql/ordem_sql.md)):
 
-   ```sql
-   CREATE ROLE normal_user WITH LOGIN PASSWORD '<senha-forte>';
-   CREATE ROLE admin WITH LOGIN PASSWORD '<senha-forte>';
-   ```
+1. `sql/schema/criacao_schema_e_tabelas.sql`
+2. `sql/object_storage/criacao_tabelas_object_storage.sql`
+3. `sql/security/criacao_roles.sql`
+4. `sql/security/politicas_grant.sql` (troque `<SENHA>` só na cópia executada)
+5. `sql/security/rls/politicas_rls.sql`
+6. `sql/security/rls/enable_rls.sql`
+7. `sql/seed/dados_jardda_league.sql` (opcional). Usa ids fixos, então deve rodar **uma única vez**, em um schema recém-criado. Para repetir, use `TRUNCATE ... RESTART IDENTITY CASCADE` antes.
 
-5. Execute o script de políticas de acesso como `neondb_owner`.
-6. (Opcional, não é necessário para o funcionamento do projeto) Mongo: crie as coleções com os arquivos em /mongodb/collections (pelo `mongosh` ou pelo Compass).
+(Opcional) Mongo: crie as coleções com os arquivos em `mongodb/collections` (pelo `mongosh` ou pelo Compass).
 
 ## API (Spring Boot)
 
-API de consulta sobre o schema `jardda_league`. A API é somente de leitura: só tem rotas `GET`.
+API sobre o schema `jardda_league`, em camadas (controller, service, repository, entity), com DTOs nas respostas. O código fica em [`backend/`](backend/).
 
 ### Requisitos
 
-- Java 21 ou superior
-- Maven (se o projeto tiver o wrapper, use `./mvnw` em vez do `mvn` instalado, para evitar conflito de versão)
+- Java 21 ou superior (use o wrapper `./mvnw`)
 - O banco criado conforme a seção anterior
+- Redis (opcional: sem ele, a API responde direto pelo banco)
+- Um bucket público no object store, com credenciais S3
+- Docker, para o Redis local e para os testes
 
 ### Variáveis de ambiente
 
-A conexão é montada a partir de cinco variáveis:
+Copie `backend/.env.example` para `backend/.env` e preencha. O `.env` fica **fora do controle de versão**.
 
-| Variável | Exemplo |
-|----------|---------|
-| `DB_HOST` | host fornecido pelo Neon |
-| `DB_PORT` | `5432` |
-| `DB_NAME` | nome do banco |
-| `DB_USER` | login do banco (o `normal_user` entra quando as políticas de acesso estiverem aplicadas) |
-| `DB_PASS` | senha do role |
+| Variável | Conteúdo |
+|----------|----------|
+| `DB_HOST`, `DB_PORT`, `DB_NAME` | dados da conexão do Neon |
+| `DB_USER`, `DB_PASS` | `api_user` e a senha definida no grant |
+| `REDIS_HOST`, `REDIS_PORT` | opcionais (padrão `localhost` e `6379`) |
+| `S3_ENDPOINT`, `S3_REGION` | endpoint S3 (`.../storage/v1/s3`) e região |
+| `S3_ACCESS_KEY`, `S3_SECRET_KEY` | chaves S3 do storage |
+| `S3_BUCKET` | nome do bucket (`midia`) |
+| `S3_PUBLIC_URL` | URL pública base do bucket |
 
-Crie um arquivo `.env` na raiz, **fora do controle de versão** (confirme que está no `.gitignore`):
-
-```
-DB_HOST=
-DB_PORT=5432
-DB_NAME=
-DB_USER=
-DB_PASS=
-```
-
-O Spring não lê o `.env` sozinho. Carregue as variáveis antes de subir a API:
-
-- **Terminal:** `set -a; source .env; set +a`
-- **IntelliJ:** em *Run > Edit Configurations > Environment variables*, cole as cinco variáveis.
+O Spring não lê o `.env` sozinho: carregue as variáveis no terminal ou em *Run > Edit Configurations* no IntelliJ.
 
 Se a conexão com o Neon falhar, confira se o banco exige SSL e, se for o caso, acrescente `?sslmode=require` ao nome do banco na URL.
 
 ### Como rodar
 
 ```bash
+docker run -d --name redis-jardda -p 6379:6379 redis:8
+cd backend
 set -a; source .env; set +a
 ./mvnw spring-boot:run
 ```
@@ -136,7 +135,7 @@ GET /jogadores/{id}/clube-atual
 GET /ligas                        nome, pais, paisId
 GET /ligas/{id}
 GET /ligas/{id}/partidas          clubeCasa, clubeFora, rodada, estadio, estadioId   [paginada]
-GET /ligas/{id}/clubes            apenasAtivos
+GET /ligas/{id}/clubes            apenasAtivos   [com cache]
 
 GET /paises
 GET /paises/{id}
@@ -153,6 +152,9 @@ GET /partidas/{id}/estatisticas
 GET /tecnicos                     nome, pais, paisId   [paginada]
 GET /tecnicos/{id}
 GET /tecnicos/{id}/contratos      apenasAtivos
+
+PATCH /jogadores/{id}             corpo JSON: lesionado, versao
+POST  /clubes/{id}/imagem         form-data: arquivo (PNG, JPEG ou WEBP, até 2 MB)
 ```
 
 `apenasAtivos=true` devolve só os vínculos sem data de término (contrato ou participação em liga em andamento).
@@ -173,67 +175,100 @@ As rotas de partidas, jogadores e técnicos aceitam `?page=0&size=10`. O padrão
 
 Uma página além do fim devolve `itens` vazio com status 200.
 
+### Bloqueio otimista
+
+O `PATCH /jogadores/{id}` exige a `versao` que o cliente leu:
+
+```json
+{ "lesionado": true, "versao": 0 }
+```
+
+Se outra requisição alterou o jogador antes, a resposta é **409** e o cliente deve ler o recurso novamente. Isso evita a atualização perdida.
+
+### Cache
+
+`GET /ligas/{id}/clubes` usa *cache-aside* no Redis, com validade de 10 minutos. Se o Redis estiver fora do ar, a rota continua respondendo pelo banco. A troca assumida: o dado pode ficar até 10 minutos desatualizado.
+
+### Escudos dos clubes
+
+O `POST /clubes/{id}/imagem` envia o arquivo ao bucket pelo protocolo S3, registra em `midia` e `clube_imagem` e marca o escudo anterior como fora de uso. A resposta é o clube com a nova `imagemUrl`.
+
 ### Erros
 
-Todo erro, inclusive os do próprio Spring, sai no mesmo formato:
+Os erros saem no mesmo formato:
 
 ```json
 {
   "title": "Recurso não encontrado",
   "status": 404,
-  "details": "Clube com id 99 não encontrado",
+  "details": "Clube com id 99 não encontrado.",
   "timestamp": "2026-11-15T23:10:00"
 }
 ```
 
-- **404:** o id não existe, o id de um filtro não existe (ex.: `ligaId` inválido) ou nenhum resultado bate com os filtros.
-- **400:** parâmetro com tipo errado (ex.: `/clubes/abc`).
-- **500:** erro inesperado, com mensagem genérica. O detalhe real fica só no log do servidor.
+- **400:** parâmetro ou corpo inválido, ou tipo de arquivo não aceito.
+- **404:** o id não existe, o id de um filtro não existe ou nenhum resultado bate com os filtros.
+- **409:** conflito de versão.
+- **413:** arquivo acima do limite.
+- **500:** erro inesperado, com mensagem genérica. O detalhe fica só no log do servidor.
 
 ### Testando com o Postman
 
-A coleção `jardda-league.postman_collection.json` tem todas as rotas, com os filtros opcionais desmarcados. Importe o arquivo, confira a variável `baseUrl` (`http://localhost:8080`) e a variável `id` (um id que exista no banco) e use o *Run collection* para chamar todas de uma vez. Cada requisição falha se a resposta for 5xx.
+A coleção [`postman/jardda-league.postman_collection.json`](postman/jardda-league.postman_collection.json) reúne as requisições. Confira as variáveis `baseUrl` e `id` antes de rodar.
 
-### Próximos passos
+### Testes automatizados
 
-- Spring Security (usuários) e políticas de acesso por linha (RLS) no banco.
-- Testes automatizados (services, repositories e controllers).
+```bash
+cd backend
+./mvnw test
+```
+
+Cobrem services (Mockito), repositories (PostgreSQL real com Testcontainers), controllers, formato dos erros, troca de role e a subida da aplicação. O Docker precisa estar ativo.
+
+### Limitações e próximos passos
+
+- **Não há autenticação:** qualquer pessoa com acesso à API pode usar as rotas de escrita. O próximo passo é o Spring Security.
+- O tipo do arquivo enviado é conferido pelo `Content-Type`, não pelo conteúdo.
+- Se a gravação no banco falhar depois do upload, o arquivo fica órfão no bucket.
 
 ## Políticas de acesso
 
-O dono das tabelas é o `neondb_owner`, usado só para manter a estrutura. A aplicação usa dois logins:
+| Role | Login | Permissão |
+|------|-------|-----------|
+| `neondb_owner` | sim | dono das tabelas, usado só para manter a estrutura (ignora o RLS) |
+| `api_user` | sim | usado pela API; sem privilégios próprios (`NOINHERIT`) |
+| `normal_user` | não | somente leitura em todas as tabelas |
+| `admin` | não | todos os privilégios nas tabelas e sequences |
 
-| Role | Permissão |
-|------|-----------|
-| `normal_user` | Somente leitura (`SELECT`) em todas as tabelas |
-| `admin` | Todos os privilégios nas tabelas e nas sequences |
+A cada transação, a API executa `SET LOCAL ROLE`: transações de leitura assumem `normal_user` e as de escrita assumem `admin`. Isso fica centralizado no `RoleTransactionManager`.
 
-Pontos importantes da implementação:
+Pontos importantes:
 
-- É preciso `USAGE` no schema antes de qualquer permissão nas tabelas.
-- O `admin` precisa de permissão nas **sequences** dos campos `SERIAL`, senão o `INSERT` falha ao gerar o id.
-- `ALTER DEFAULT PRIVILEGES` faz tabelas criadas no futuro herdarem as mesmas permissões.
+- `GRANT` define **o que** a role pode fazer; a política de RLS define **em quais linhas**. Os dois precisam liberar.
+- `SET LOCAL` vale só até o fim da transação, então a role não vaza para outra requisição pelo pool.
+- Fora de uma transação, o `api_user` não acessa nada.
+- É preciso `USAGE` no schema, e o `admin` precisa de permissão nas **sequences** para inserir.
+- Tabela nova herda os privilégios padrão, mas precisa da própria política de RLS.
 
-**Por que dois logins:** são só duas strings de conexão, sem configurar troca de role a cada transação (a API só precisa da de leitura). A decisão considerou 5 alternativas (dois logins, troca de role por transação, variável de sessão, autorização só na aplicação e Neon Data API com JWT) e priorizou simplicidade para quem mantém a API.
+**Por que troca de role por transação:** a API mantém uma única conexão configurada e ainda aplica o menor privilégio em cada operação. A escolha da role depende do tipo da transação, não de quem fez a requisição.
 
 ### Testes
 
-Testados manualmente, conectado como cada role:
-
-| Role | Operação | Esperado |
-|------|----------|----------|
-| `normal_user` | `SELECT` em qualquer tabela | Permitido |
-| `normal_user` | `INSERT`, `UPDATE`, `DELETE` | Negado (`permission denied`) |
-| `admin` | `SELECT` | Permitido |
-| `admin` | `INSERT` (com id automático) | Permitido |
-| `admin` | `UPDATE`, `DELETE` | Permitido |
+| Cenário (conectado como `api_user`) | Esperado |
+|----------|----------|
+| transação de leitura | assume `normal_user` |
+| transação de escrita | assume `admin` |
+| `INSERT` como `normal_user` | negado |
+| `INSERT` como `admin` | permitido |
+| acesso fora de transação | negado |
 
 ## Decisões de modelagem
 
 - **Mandante:** `time_1` é sempre o mandante, e `time_2` o visitante, com `CHECK` para que sejam clubes diferentes.
 - **País derivado via cidade:** clube e estádio não têm coluna de país. Ele vem da cidade, para ter uma única fonte de verdade.
 - **Contrato com previsão e término:** a previsão (expectativa na assinatura) é separada do término real, que só é preenchido quando acontece. Contrato ativo é o que não tem término.
-- **Um contrato ativo por pessoa:** garantido por índice único parcial (`WHERE termino IS NULL`) em jogador e técnico.
+- **Contratos ativos:** índices únicos parciais garantem um contrato ativo por técnico e, para o jogador, um não-empréstimo e um empréstimo ativos.
+- **Controle de versão:** a coluna `versao` permite o bloqueio otimista.
 - **Clube e liga com período:** `clube_liga` tem entrada e saída, para guardar o histórico.
 - **Lesão como booleano:** em vez de um departamento médico, `lesionado` fica no jogador (existem jogadores lesionados sem clube).
 - **Estatística em tabela separada:** `estatistica_partida` é 1:1 com `partida`. Escolhi separar para manter `partida` enxuta, aceitando o custo de um `JOIN`.
@@ -269,9 +304,9 @@ Essas regras passam a ser responsabilidade da aplicação.
 - **Transações:** depois de um erro dentro de uma transação, o Postgres ignora tudo até o `ROLLBACK` (erro 25P02).
 - **Cargas e ids:** a sequência do `SERIAL` não volta atrás quando uma transação falha, então ids digitados à mão na carga só funcionam em um schema recém-criado. Para repetir uma carga, é preciso esvaziar as tabelas e reiniciar as sequências.
 - **Permissões em camadas:** `USAGE` no schema, permissão na tabela e permissão na sequence são coisas distintas.
-- **Escopo:** cortar a frente de mídia e congelar o schema foi o que permitiu publicar.
+- **Object store:** o bucket não participa da transação do banco, então a ordem das operações importa.
 - **Modelagem em documentos:** escolher o que embutir e o que referenciar é uma decisão sobre como os dados serão lidos.
 
 ## Uso de IA
 
-Usei o Claude (Anthropic) e o ChatGPT (OpenIA) como ferramentas de **consulta e de melhoria da arquitetura**: revisão do schema, discussão das alternativas de políticas de acesso e dos trade-offs entre PostgreSQL e MongoDB, montagem deste README e explicação de erros. A IA também gerou os dados utilizados no banco, devido ao tamanho do escopo do banco, além de auxiliar na construção dos scripts do MongoDB. As decisões de escopo e de modelagem, a execução dos scripts e os testes foram feitos pela equipe.
+Usei o Claude (Anthropic) e o ChatGPT (OpenIA) como ferramentas de **consulta e de melhoria da arquitetura**: revisão do schema, apoio no código e nos testes da API, discussão das alternativas de políticas de acesso e dos trade-offs entre PostgreSQL e MongoDB, montagem deste README e explicação de erros. A IA também gerou os dados utilizados no banco, devido ao tamanho do escopo do banco, além de auxiliar na construção dos scripts do MongoDB. As decisões de escopo e de modelagem, a execução dos scripts e os testes foram feitos pela equipe.
